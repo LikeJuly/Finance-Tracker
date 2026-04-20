@@ -1,0 +1,395 @@
+"""
+This program was create to keep track on one's spending on different categories and offer kindly remainder if the users have overspent. Additionally, the program
+also helps users in coming up with plan to save money if the users wish to.
+
+"""
+import json
+import os
+from datetime import datetime
+
+# Default spending categories with recommended percentages (based on 50/30/20 rule)
+DEFAULT_CATEGORIES = {
+    "Rent": {"percentage": 30, "spent": 0, "limit": None},
+    "Utilities": {"percentage": 5, "spent": 0, "limit": None},
+    "Groceries": {"percentage": 10, "spent": 0, "limit": None},
+    "Transportation": {"percentage": 5, "spent": 0, "limit": None},
+    "Entertainment": {"percentage": 10, "spent": 0, "limit": None},
+    "Dining Out": {"percentage": 5, "spent": 0, "limit": None},
+    "Savings": {"percentage": 20, "spent": 0, "limit": None},
+    "Health": {"percentage": 5, "spent": 0, "limit": None},
+    "Other": {"percentage": 10, "spent": 0, "limit": None}
+}
+
+class ExpenseTracker:
+    """
+    A personal finance tracker for monitoring expenses, setting budgets, and achieving savings goals.
+    
+    This class allows user to:
+    - Track expenses across customizable categories
+    - Compare spending against recommended budgets
+    - Set savings goals
+    - Provide savings suggestions
+    - Generate monthly spending reports
+    
+    Attributes:
+        user_data (dict): Stores all user financial data including income, expenses, and goals
+        current_month (str): The current month and year in 'Month YYYY' format
+    """
+    
+    def __init__(self):
+        """
+        Initialize the ExpenseTracker with default values and load existing data.
+        """
+        self.user_data = {
+            "income": 0,
+            "expenses": {},
+            "goals": [],
+            "monthly_savings": 0
+             }
+        self.current_month = datetime.now().strftime("%B %Y")
+
+        # Always start with fresh data: delete existing data file if exists
+        if os.path.exists("user_data.json"):
+            os.remove("user_data.json")
+
+    
+    def load_data(self):
+        """
+        Load user data from JSON file if there is one.
+        """
+        if os.path.exists("user_data.json"):
+            with open("user_data.json", "r") as file:
+                self.user_data = json.load(file)
+    
+    
+    def setup_user(self):
+        """
+        Initial information setup
+        
+        User will:
+        - Enter monthly income
+        - Review default budget categories
+        - Customize categories (optional)
+        - Set spending limits (optional)
+        """
+        print("\n=== Welcome to Expense Tracker & Savings Planner ===")
+        self.user_data["income"] = float(input("Enter your monthly income: $"))
+        try:
+            if self.user_data['income'] <= 0:
+                print("Income must be greater than 0. Please try again.")
+                self.user_data["income"] = float(input("Enter your monthly income: $"))
+        except ValueError:
+            print("Invalid input. Please enter a numeric value.")
+            self.user_data["income"] = float(input("Enter your monthly income: $"))
+        
+        
+        # Initialize expenses for current month
+        if self.current_month not in self.user_data["expenses"]:
+            self.user_data["expenses"][self.current_month] = DEFAULT_CATEGORIES.copy()
+        
+        print("\nDefault spending categories with recommended percentages:")
+        for category, data in self.user_data["expenses"][self.current_month].items():
+            print(f"{category}: {data['percentage']}%")
+        
+        # Allow user to customize categories
+        customize = input("\nWould you like to add or modify categories? (yes/no): ").lower()
+        if customize == "yes":
+            self.customize_categories()
+        
+        # Set spending limits
+        set_limits = input("\nWould you like to set spending limits for any categories? (yes/no): ").lower()
+        if set_limits == "yes":
+            self.set_spending_limits()
+    
+    def customize_categories(self):
+        """
+        Allow user to add, remove, or modify budget categories.
+        
+        """
+        while True:
+            print("\nCurrent categories:")
+            for category in self.user_data["expenses"][self.current_month]:
+                print(f"- {category}")
+            
+            action = input("\nAdd (a), Remove (r), or Done (d)? ").lower()
+            
+            if action == "a":
+                new_category = input("Enter new category name: ")
+                percentage = float(input(f"Enter recommended percentage for {new_category}: "))
+                self.user_data["expenses"][self.current_month][new_category] = {
+                    "percentage": percentage,
+                    "spent": 0,
+                    "limit": None
+                }
+                print(f"Added {new_category} with {percentage}% recommendation.")
+            
+            elif action == "r":
+                remove_category = input("Enter category to remove: ")
+                if remove_category in self.user_data["expenses"][self.current_month]:
+                    del self.user_data["expenses"][self.current_month][remove_category]
+                    print(f"Removed {remove_category}.")
+                else:
+                    print("Category not found.")
+            
+            elif action == "d":
+                break
+            
+            else:
+                print("Invalid option.")
+    
+    def set_spending_limits(self):
+        """
+        Set monthly spending limits for budget categories.
+        
+        For each category, user can:
+        - View current limit
+        - Set a new limit
+        - Skip setting a limit
+        """
+        print("\nSet spending limits for categories:")
+        for category in self.user_data["expenses"][self.current_month]:
+            
+            set_limit = input(f"Set limit for {category}? (yes/no): ").lower()
+            if set_limit == "yes":
+                limit = float(input(f"Enter monthly limit for {category}: $"))
+                self.user_data["expenses"][self.current_month][category]["limit"] = limit
+                if limit > 0:
+                    print(f"Set ${limit} limit for {category}.")
+                else:
+                    print("Invalid input, Try again!")
+                    limit = float(input(f"Enter monthly limit for {category}: $"))
+
+    
+    def record_expense(self):
+        """
+        Record a new expense in a chosen category.
+        
+        User can:
+        - Select a category from available options
+        - Enter the expense amount
+        - Check against category limits
+        - Save the updated data
+        """
+        print("\n=== Record Expense ===")
+        print("Available categories:")
+        categories = list(self.user_data["expenses"][self.current_month].keys())
+        for i, category in enumerate(categories, 1):
+            print(f"{i}. {category}")
+        
+        while True:
+            try:
+                choice = int(input("\nSelect category (number): "))
+                if 1 <= choice <= len(categories):
+                    category = categories[choice-1]
+                    break
+                else:
+                    print("Invalid selection.")
+            except ValueError:
+                print("Please enter a number.")
+        
+        amount = float(input(f"Enter amount spent on {category}: $"))
+        
+        # Check if limit is exceeded
+        current_spent = self.user_data["expenses"][self.current_month][category]["spent"]
+        limit = self.user_data["expenses"][self.current_month][category]["limit"]
+        
+        self.user_data["expenses"][self.current_month][category]["spent"] += amount
+        print(f"Recorded ${amount} for {category}.")
+        
+        if limit is not None and (current_spent + amount) > limit:
+            print(f" ! ! WARNING: You've exceeded your ${limit} limit for {category} by ${current_spent + amount - limit:.2f}!")
+        
+    
+    
+    def view_spending_report(self):
+        """
+        Generate and display a spending report.
+        
+        Shows:
+        - Total income and spending for the month
+        - Breakdown by category including:
+          - Amount spent vs recommended budget
+          - Percentage of total spending
+          - Comparison to any set limits
+        - Visual indicators for over/under budget
+        """
+        print("\n=== Monthly Spending Report ===")
+        print(f"Month: {self.current_month}")
+        print(f"Income: ${self.user_data['income']:.2f}")
+        
+        total_spent = 0
+        for category, data in self.user_data["expenses"][self.current_month].items():
+            total_spent += data["spent"]
+        
+        print(f"\nTotal spent this month: ${total_spent:.2f}")
+        print(f"Remaining balance: ${self.user_data['income'] - total_spent:.2f}")
+        
+        print("\nCategory Breakdown:")
+        for category, data in self.user_data["expenses"][self.current_month].items():
+            percentage = (data["spent"] / total_spent * 100) if total_spent > 0 else 0
+            recommended = self.user_data["income"] * data["percentage"] / 100
+            
+            print(f"\n{category}:")
+            print(f"  Spent: ${data['spent']:.2f} ({percentage:.1f}% of total expenses)")
+            print(f"  Recommended: ${recommended:.2f} ({data['percentage']}% of income)")
+            
+            if data["spent"] > recommended:
+                print(f"  ! ! You've spent ${data['spent'] - recommended:.2f} over recommendation")
+            else:
+                print(f"   You're ${recommended - data['spent']:.2f} under recommendation")
+            
+            if data["limit"] is not None:
+                if data["spent"] > data["limit"]:
+                    print(f" ! ! You've exceeded your ${data['limit']} limit by ${data['spent'] - data['limit']:.2f}")
+                else:
+                    print(f"  ${data['limit'] - data['spent']:.2f} remaining in your limit")
+    
+    def set_savings_goal(self):
+        """
+        Create a new savings goal with target amount and timeframe.
+        
+        Calculates required monthly savings and checks feasibility
+        against recommended savings percentage (20% of income).
+        """
+        print("\n=== Set Savings Goal ===")
+        goal_name = input("Enter goal name (e.g., 'Vacation', 'New Car'): ")
+        goal_amount = float(input("Enter target amount: $"))
+        timeframe = int(input("Enter timeframe in months: "))
+        
+        monthly_saving = goal_amount / timeframe
+        self.user_data["monthly_savings"] = monthly_saving
+        self.user_data["goals"].append({
+            "name": goal_name,
+            "target": goal_amount,
+            "timeframe": timeframe,
+            "monthly": monthly_saving,
+            "start_date": self.current_month
+        })
+        
+        print(f"\nTo reach your goal of ${goal_amount:.2f} in {timeframe} months:")
+        print(f"- You need to save ${monthly_saving:.2f} per month")
+        print(f"- This is {(monthly_saving / self.user_data['income'] * 100):.1f}% of your monthly income")
+        
+        # Check if this fits with current spending
+        total_recommended_savings = self.user_data["income"] * 0.20  # 20% for savings
+        if monthly_saving > total_recommended_savings:
+            print(f"! ! Warning: This goal requires saving more than the recommended 20% of your income")
+            print("Consider adjusting your goal timeframe or reducing expenses in other categories.")
+        
+    
+    
+    def view_savings_progress(self):
+        """
+        Display progress toward all savings goals.
+        
+        Shows for each goal:
+        - Current amount saved
+        - Percentage completed
+        - Monthly savings requirement
+        - Time remaining
+        - On-track indicator
+        """
+        if not self.user_data["goals"]:
+            print("\nYou don't have any savings goals set yet.")
+            return
+        
+        print("\n=== Savings Goals Progress ===")
+        for goal in self.user_data["goals"]:
+            months_passed = 1  # Simplified - would need actual date calculation
+            saved = months_passed * goal["monthly"]
+            remaining = goal["target"] - saved
+            months_remaining = goal["timeframe"] - months_passed
+            
+            print(f"\nGoal: {goal['name']} (${goal['target']:.2f})")
+            print(f"Progress: ${saved:.2f} saved of ${goal['target']:.2f} ({saved/goal['target']*100:.1f}%)")
+            print(f"Monthly saving needed: ${goal['monthly']:.2f}")
+            print(f"Remaining: ${remaining:.2f} in {months_remaining} months")
+            
+            if months_remaining > 0:
+                print(f"On track: {'YES' if saved >= months_passed * goal['monthly'] else 'WARNING !'}")
+    
+    def get_savings_suggestions(self):
+        """
+        Provide suggestions to users to meet the savings goals.
+        
+        Analyzes current spending vs goals to suggest:
+        - Categories where spending exceeds recommendations
+        - Potential savings amounts
+        - Alternative strategies (increase income, extend timeframe)
+        """
+        if not self.user_data["goals"]:
+            print("\nNo savings goals set. Set a goal first to get suggestions.")
+            return
+        
+        print("\n=== Savings Suggestions ===")
+        total_spent = sum(data["spent"] for data in self.user_data["expenses"][self.current_month].values())
+        disposable_income = self.user_data["income"] - total_spent
+        
+        for goal in self.user_data["goals"]:
+            monthly_needed = goal["monthly"]
+            
+            if disposable_income >= monthly_needed:
+                print(f"\nFor '{goal['name']}' goal:")
+                print(f"Yes! You have enough disposable income (${disposable_income:.2f}) to cover the required ${monthly_needed:.2f} monthly savings.")
+            else:
+                shortfall = monthly_needed - disposable_income
+                print(f"\nFor '{goal['name']}' goal:")
+                print(f"WARNING ! You're short by ${shortfall:.2f} per month to meet this goal.")
+                print("\nSuggestions to save more:")
+                
+                # Find categories where spending is over recommendation
+                for category, data in self.user_data["expenses"][self.current_month].items():
+                    recommended = self.user_data["income"] * data["percentage"] / 100
+                    if data["spent"] > recommended:
+                        potential_saving = data["spent"] - recommended
+                        print(f"- Reduce {category} spending by ${potential_saving:.2f} to meet recommendation")
+                
+                # General suggestions
+                print("\nOther ways to save:")
+                print(f"- Increase income by ${shortfall:.2f} per month")
+                print(f"- Extend goal timeframe from {goal['timeframe']} to {round(goal['target'] / disposable_income)} months")
+                print("- Cut back on unnecessary spending (entertainment, dining out)")
+    
+    def main_menu(self):
+        """
+        Display and manage the main program interface.
+        
+        Main to all major functions:
+        - Expense recording
+        - Spending reports
+        - Goal management
+        - Savings recommendations
+        - Program exit
+        """
+        self.setup_user()
+        
+        while True:
+            print("\n=== Main Menu ===")
+            print("1. Record Expense")
+            print("2. View Spending Report")
+            print("3. Set Savings Goal")
+            print("4. View Savings Progress")
+            print("5. Get Savings Suggestions")
+            print("6. Exit")
+            
+            choice = input("Select an option (1-6): ")
+            
+            if choice == "1":
+                self.record_expense()
+            elif choice == "2":
+                self.view_spending_report()
+            elif choice == "3":
+                self.set_savings_goal()
+            elif choice == "4":
+                self.view_savings_progress()
+            elif choice == "5":
+                self.get_savings_suggestions()
+            elif choice == "6":
+                print("\nThank you for using Expense Tracker & Savings Planner!")
+                break
+            else:
+                print("Invalid choice. Please try again.")
+
+if __name__ == "__main__":
+    tracker = ExpenseTracker()
+    tracker.main_menu()
